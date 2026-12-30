@@ -21,6 +21,7 @@ jobs:
 
       - name: Build (Release, x86_64, macOS 10.14)
         run: |
+          set -o pipefail
           xcodebuild \
             -project Dimit.xcodeproj \
             -scheme Dimit \
@@ -30,7 +31,21 @@ jobs:
             ARCHS=x86_64 \
             ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_IDENTITY="-" \
-            build
+            build 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -E 'error:' build.log | head -50 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit "$status"
+          fi
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
 
       - name: Mojave gate (every binary min macOS <= 10.14)
         run: |
