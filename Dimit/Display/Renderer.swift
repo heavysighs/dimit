@@ -15,7 +15,7 @@ enum Renderer {
 
     private static func command(for state: RenderState, display: DisplayInfo) -> DisplayCommand {
         guard state.isOn else {
-            return DisplayCommand(displayID: display.id, gamma: nil, overlayAlpha: 0, hardwareBrightness: nil)
+            return DisplayCommand(displayID: display.id, gamma: nil, overlayAlpha: 0)
         }
 
         let brightness = state.brightness.clamped(to: 0...1)
@@ -37,8 +37,7 @@ enum Renderer {
         return DisplayCommand(
             displayID: display.id,
             gamma: GammaSpec(multiplier: multiplier, dim: dim),
-            overlayAlpha: overlayAlpha,
-            hardwareBrightness: state.pwmSafe ? 1.0 : nil
+            overlayAlpha: overlayAlpha
         )
     }
 }
@@ -51,5 +50,4 @@ struct RenderState: Equatable {
     var isOn: Bool
     var warmthK: Double
     var brightness: Double
-    var pwmSafe: Bool
 }

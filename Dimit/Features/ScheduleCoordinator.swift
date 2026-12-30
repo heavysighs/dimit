@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 
 /// The driver for `ScheduleEngine` — ARCHITECTURE.md §3: "wakes once per
@@ -33,54 +32,40 @@ final class ScheduleCoordinator {
     /// override: this coordinator's own writes to `isOn`/`warmthK`/
     /// `brightness`/`activePreset`.
     ///
-    /// This depends on the Combine subscription below staying fully
-    /// synchronous — `sink` runs inline with the property write that
-    /// triggered it, so this flag is still `true` for every one of this
-    /// method's own writes and back to `false` before any *other* caller's
-    /// write can run (Swift is single-threaded here; nothing preempts
-    /// `evaluateNow()` mid-execution). If `.receive(on:)`, `.debounce`, or
-    /// `.throttle` is ever added to that subscription, this guard breaks —
-    /// the sink would fire after the flag has already reset, and every
-    /// schedule tick would look like a fresh manual override, permanently
-    /// pausing itself after one write. Don't add one without redesigning
-    /// this alongside it.
+    /// This depends on AppState's observer notification staying fully
+    /// synchronous — handlers run inline with the property write that
+    /// triggered them, so this flag is still true for every one of this
+    /// method's own writes and back to false before any other caller's
+    /// write can run. If notification ever becomes asynchronous, this
+    /// guard breaks and every schedule tick would look like a manual
+    /// override, permanently pausing itself after one write.
     private var isApplyingScheduleTick = false
 
-    private var cancellables = Set<AnyCancellable>()
+    private var observerToken: Int?
 
     init(appState: AppState, calendar: @escaping () -> Calendar = { .current }, now: @escaping () -> Date = { Date() }) {
         self.appState = appState
         self.calendar = calendar
         self.now = now
 
-        // isOn/warmthK/brightness are exactly the fields this coordinator
-        // itself writes (see evaluateNow()) — anything else changing on
-        // AppState (pwmSafe, ddcEnabled, locale, ...) has nothing to do
-        // with the schedule and must not pause it. Deliberately NOT
-        // `appState.objectWillChange`, which fires for all of those too.
-        Publishers.Merge3(
-            appState.$isOn.dropFirst().map { _ in () },
-            appState.$warmthK.dropFirst().map { _ in () },
-            appState.$brightness.dropFirst().map { _ in () }
-        )
-        .sink { [weak self] in self?.handleExternalValueChange() }
-        .store(in: &cancellables)
-
-        // `.receive(on: .main)` is not optional here: `@Published` fires
-        // from `willSet`, before the new value is actually stored, and
-        // `handleConfigChanged()` reads `appState.scheduleConfig` itself
-        // rather than the value this publisher carries — a synchronous
-        // sink would see the *previous* config. `DisplayCoordinator` hit
-        // this exact class of bug already (see its own doc comment) and
-        // fixed it the same way. Missing it here was confirmed to break
-        // the feature's most basic case: switching from Manual to a real
-        // mode in Settings silently did nothing until a second, unrelated
-        // config change happened to also fire this subscription.
-        appState.$scheduleConfig
-            .dropFirst()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.handleConfigChanged() }
-            .store(in: &cancellables)
+        // isOn/warmthK/brightness are exactly the fields this
+        // coordinator itself writes (see evaluateNow()) — a change to
+        // any of them that did not come from evaluateNow() is a manual
+        // override. A scheduleConfig change re-plans. Mojave port:
+        // AppState notifies synchronously after the value is stored,
+        // so no Combine deferral dance is needed; the
+        // isApplyingScheduleTick guard below works the same way.
+        observerToken = appState.addObserver { [weak self] field in
+            guard let self else { return }
+            switch field {
+            case .isOn, .warmth, .brightness:
+                self.handleExternalValueChange()
+            case .scheduleConfig:
+                self.handleConfigChanged()
+            case .other:
+                break
+            }
+        }
 
         recomputePhases()
         evaluateNow()
@@ -96,7 +81,8 @@ final class ScheduleCoordinator {
     func stop() {
         tickTimer?.invalidate()
         tickTimer = nil
-        cancellables.removeAll()
+        if let observerToken { appState.removeObserver(observerToken) }
+        observerToken = nil
     }
 
     /// Computes the schedule's target for right now and writes it — unless

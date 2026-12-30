@@ -47,14 +47,14 @@ final class GammaController: GammaApplying {
     func apply(_ command: DisplayCommand, uuid: String) -> Bool {
         guard let gamma = command.gamma else { return false }
         guard let baseline = baseline(for: command.displayID, uuid: uuid) else {
-            Log.display.error("no gamma baseline for display \(command.displayID, privacy: .public); skipping apply")
+            Log.display.error("no gamma baseline for display \(command.displayID); skipping apply")
             return false
         }
 
         let table = GammaMath.apply(baseline: baseline, multiplier: gamma.multiplier, dim: gamma.dim)
         let result = set(table, on: command.displayID)
         guard result == .success else {
-            Log.display.error("CGSetDisplayTransferByTable failed (\(result.rawValue, privacy: .public)) for display \(command.displayID, privacy: .public)")
+            Log.display.error("CGSetDisplayTransferByTable failed (\(result.rawValue)) for display \(command.displayID)")
             return false
         }
         verifyReadBack(table, on: command.displayID)
@@ -106,7 +106,7 @@ final class GammaController: GammaApplying {
 
         let capacity = CGDisplayGammaTableCapacity(displayID)
         guard capacity > 0 else {
-            Log.display.error("CGDisplayGammaTableCapacity returned 0 for display \(displayID, privacy: .public)")
+            Log.display.error("CGDisplayGammaTableCapacity returned 0 for display \(displayID)")
             return nil
         }
 
@@ -116,7 +116,7 @@ final class GammaController: GammaApplying {
         var sampleCount: UInt32 = 0
         let err = CGGetDisplayTransferByTable(displayID, capacity, &red, &green, &blue, &sampleCount)
         guard err == .success, sampleCount > 0 else {
-            Log.display.error("CGGetDisplayTransferByTable failed (\(err.rawValue, privacy: .public)) for display \(displayID, privacy: .public)")
+            Log.display.error("CGGetDisplayTransferByTable failed (\(err.rawValue)) for display \(displayID)")
             return nil
         }
 
@@ -163,6 +163,6 @@ final class GammaController: GammaApplying {
         guard !matches else { return }
 
         gammaMismatchCount += 1
-        Log.display.warning("gamma read-back mismatch for display \(displayID, privacy: .public) (count: \(self.gammaMismatchCount, privacy: .public)) — known macOS 26 class of bug, not necessarily ours")
+        Log.display.warning("gamma read-back mismatch for display \(displayID) (count: \(self.gammaMismatchCount)) — known macOS 26 class of bug, not necessarily ours")
     }
 }

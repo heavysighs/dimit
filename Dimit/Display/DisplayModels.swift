@@ -53,7 +53,4 @@ struct DisplayCommand: Equatable {
     /// red-tinted "Fallback mode" variant existed from C3 until
     /// 2026-09-10, when the owner removed the mode as too confusing.
     var overlayAlpha: Double
-    /// Intent, not a guarantee: the real pin/verify/retry state machine is
-    /// `PWMSafeCoordinator`. `nil` = leave hardware brightness alone.
-    var hardwareBrightness: Double?
 }

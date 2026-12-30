@@ -1,7 +1,6 @@
 import AppKit
 import CoreGraphics
 import ColorSync
-import Combine
 
 /// What `DisplayCoordinator` needs from display enumeration. Exists so
 /// the coordinator's lifecycle behaviour (wake, reconfiguration, ID reuse)
@@ -9,18 +8,20 @@ import Combine
 /// and wrong, and no amount of care with the real `DisplayManager` can
 /// make a sleep/wake cycle reproducible in a unit test.
 @MainActor
-protocol DisplayProviding {
+protocol DisplayProviding: AnyObject {
     var displays: [DisplayInfo] { get }
-    var displayUpdates: AnyPublisher<[DisplayInfo], Never> { get }
+    /// Called after every re-enumeration (reconfiguration, wake).
+    /// Mojave port: replaces the Combine publisher upstream used.
+    var onDisplaysChanged: (() -> Void)? { get set }
 }
 
 /// Owns real display enumeration and the two lifecycle events that force
 /// a re-apply: reconfiguration (plug/unplug/resolution change) and wake
 /// from sleep — ARCHITECTURE.md §2.2.
 @MainActor
-final class DisplayManager: ObservableObject, DisplayProviding {
-    var displayUpdates: AnyPublisher<[DisplayInfo], Never> { $displays.eraseToAnyPublisher() }
-    @Published private(set) var displays: [DisplayInfo] = []
+final class DisplayManager: DisplayProviding {
+    var onDisplaysChanged: (() -> Void)?
+    private(set) var displays: [DisplayInfo] = []
 
     private var reconfigureWorkItem: DispatchWorkItem?
     private var wakeReapplyWorkItem: DispatchWorkItem?
@@ -48,7 +49,7 @@ final class DisplayManager: ObservableObject, DisplayProviding {
 
         let err = CGDisplayRegisterReconfigurationCallback(dimitDisplayReconfigurationCallback, Unmanaged.passUnretained(self).toOpaque())
         if err != .success {
-            Log.display.error("CGDisplayRegisterReconfigurationCallback failed: \(err.rawValue, privacy: .public)")
+            Log.display.error("CGDisplayRegisterReconfigurationCallback failed: \(err.rawValue)")
         }
         observeWake()
     }
@@ -132,20 +133,22 @@ final class DisplayManager: ObservableObject, DisplayProviding {
         let sizeErr = CGGetActiveDisplayList(0, nil, &count)
         guard sizeErr == .success, count > 0 else {
             if sizeErr != .success {
-                Log.display.error("CGGetActiveDisplayList (size query) failed: \(sizeErr.rawValue, privacy: .public)")
+                Log.display.error("CGGetActiveDisplayList (size query) failed: \(sizeErr.rawValue)")
             }
             displays = []
+            onDisplaysChanged?()
             return
         }
 
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
         let err = CGGetActiveDisplayList(count, &ids, &count)
         guard err == .success else {
-            Log.display.error("CGGetActiveDisplayList failed: \(err.rawValue, privacy: .public)")
+            Log.display.error("CGGetActiveDisplayList failed: \(err.rawValue)")
             return
         }
 
         displays = ids.prefix(Int(count)).map(info)
+        onDisplaysChanged?()
     }
 
     private func info(for id: CGDirectDisplayID) -> DisplayInfo {

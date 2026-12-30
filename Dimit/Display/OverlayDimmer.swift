@@ -35,7 +35,7 @@ final class OverlayDimmer: OverlayDimming {
             guard command.overlayAlpha > 0 else { continue }
             guard let uuid = uuidByID[command.displayID] else { continue }
             guard let screen = NSScreen.matching(displayID: command.displayID) else {
-                Log.display.error("OverlayDimmer: no NSScreen for display \(command.displayID, privacy: .public)")
+                Log.display.error("OverlayDimmer: no NSScreen for display \(command.displayID)")
                 continue
             }
             neededUUIDs.insert(uuid)
