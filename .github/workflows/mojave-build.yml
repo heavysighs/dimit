@@ -64,11 +64,13 @@ jobs:
           fi
 
       - name: Package
+        if: always()
         run: |
           cd build/Build/Products/Release
           ditto -c -k --keepParent Dimit.app "$GITHUB_WORKSPACE/Dimit-mojave.zip"
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Dimit-mojave
           path: Dimit-mojave.zip
