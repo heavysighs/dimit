@@ -2,7 +2,6 @@ import CoreGraphics
 
 /// What `DisplayCoordinator` needs from gamma. A test seam only — see
 /// `DisplayProviding` for why the coordinator's lifecycle needs one.
-@MainActor
 protocol GammaApplying {
     func apply(_ command: DisplayCommand, uuid: String) -> Bool
     func restoreAll()
@@ -14,7 +13,6 @@ protocol GammaApplying {
 /// with its exact symbol, per CLAUDE.md §12 — though gamma is public
 /// CoreGraphics API, not a private framework; that discipline starts
 /// mattering for real in C3's `BrightnessController`.
-@MainActor
 final class GammaController: GammaApplying {
     /// Keyed by display **UUID**, not `CGDirectDisplayID` — ARCHITECTURE.md
     /// §2.4: IDs change across reconnects, but more importantly, a baseline
@@ -70,8 +68,8 @@ final class GammaController: GammaApplying {
     /// Not the *only* place this exact CoreGraphics call appears —
     /// `Dimit/Support/SignalHandlers.swift`'s `SIGTERM`/`SIGINT` handlers
     /// call it directly too, because a `@convention(c)` signal handler
-    /// can't safely call into a `@MainActor` Swift object (actor hops and
-    /// ARC aren't async-signal-safe). That duplication is real and
+    /// can't safely call into a Swift object (ARC isn't
+    /// async-signal-safe). That duplication is real and
     /// deliberate, not an oversight; a change to this method's behavior
     /// (e.g. adding a "restores performed" diagnostics counter, matching
     /// `gammaMismatchCount` below) needs the same change made there too.

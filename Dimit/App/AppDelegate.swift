@@ -17,7 +17,6 @@ private struct DisplayPipeline {
     let scheduleCoordinator: ScheduleCoordinator
 }
 
-@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let appState = AppState()
     private var pipeline: DisplayPipeline?

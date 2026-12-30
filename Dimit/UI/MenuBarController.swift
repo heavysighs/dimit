@@ -4,7 +4,6 @@ import AppKit
 /// menu. Mojave port: same behaviour as upstream, minus the PWM-Safe
 /// icon dot/toast and the Sparkle "Check for Updates" item (neither
 /// subsystem is in this build — see MOJAVE.md).
-@MainActor
 final class MenuBarController: NSObject {
     private let statusItem: NSStatusItem
     private let popover: NSPopover

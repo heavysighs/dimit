@@ -2,7 +2,6 @@ import AppKit
 
 /// What `DisplayCoordinator` needs from the overlay. A test seam only —
 /// see `DisplayProviding` for why the coordinator's lifecycle needs one.
-@MainActor
 protocol OverlayDimming {
     func sync(commands: [DisplayCommand], displays: [DisplayInfo])
     func handleDisplaysChanged()
@@ -12,7 +11,6 @@ protocol OverlayDimming {
 /// One borderless black `NSWindow` per screen for brightness below the
 /// gamma dim floor — CLAUDE.md §3.5 / ARCHITECTURE.md §2.7. Keyed by
 /// display UUID, matching `GammaController`'s baseline cache.
-@MainActor
 final class OverlayDimmer: OverlayDimming {
     private var windows: [String: NSWindow] = [:]
     /// The alpha each window is currently showing. Code review caught

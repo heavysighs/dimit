@@ -4,7 +4,6 @@ import AppKit
 /// Same controls in the same order: ON/OFF, warmth slider, brightness
 /// slider, Day/Evening/Night presets, Settings. Plain frame layout —
 /// the popover is a fixed size, so Auto Layout would buy nothing here.
-@MainActor
 final class PopoverViewController: NSViewController {
     private let appState: AppState
     private let openSettings: () -> Void

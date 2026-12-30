@@ -13,7 +13,6 @@ import Foundation
 /// injection surface than this cycle's scope justifies); `evaluateNow()`
 /// is the tested entry point, called both by the timer and directly by
 /// `ScheduleCoordinatorTests`.
-@MainActor
 final class ScheduleCoordinator {
     private let appState: AppState
     private let calendar: () -> Calendar

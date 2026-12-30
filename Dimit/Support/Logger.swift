@@ -13,9 +13,9 @@ struct SimpleLogger {
         log = OSLog(subsystem: subsystem, category: category)
     }
 
-    func info(_ message: String) { os_log("%{public}@", log: log, type: .info, message) }
-    func warning(_ message: String) { os_log("%{public}@", log: log, type: .default, message) }
-    func error(_ message: String) { os_log("%{public}@", log: log, type: .error, message) }
+    func info(_ message: String) { os_log("%{public}@", log: log, type: .info, message as NSString) }
+    func warning(_ message: String) { os_log("%{public}@", log: log, type: .default, message as NSString) }
+    func error(_ message: String) { os_log("%{public}@", log: log, type: .error, message as NSString) }
 }
 
 enum Log {

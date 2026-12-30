@@ -6,7 +6,6 @@ import AppKit
 /// diagnostics), language picker, update toggle and hotkey recorders
 /// are not in this build; hotkeys are fixed Carbon combos listed as
 /// text on the General tab. See MOJAVE.md.
-@MainActor
 final class SettingsWindowController: NSWindowController {
     private let appState: AppState
     private let restoreColours: () -> Void

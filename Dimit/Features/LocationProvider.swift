@@ -1,4 +1,5 @@
 import CoreLocation
+import Foundation
 
 /// CLAUDE.md §3.8/§8: "uses CoreLocation *only if user grants* ... No
 /// Accessibility/Screen Recording/Location prompts unless the user enables
@@ -11,7 +12,6 @@ import CoreLocation
 /// having just pressed that specific button. One request, one location fix,
 /// no continuous tracking: this app has no use for anything more than a
 /// single coordinate to feed the solar calculator.
-@MainActor
 final class LocationProvider: NSObject, CLLocationManagerDelegate {
     enum Result {
         case success(Coordinate)
@@ -50,44 +50,41 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     // Apple documents CLLocationManager's delegate callbacks as arriving on
-    // the thread that created the manager — main, here, since `init` runs
-    // from SwiftUI view/state setup — but `DisplayManager`'s own reconfig
-    // callback comment notes a similar promise elsewhere in this codebase
-    // is officially only "the thread currently processing events," not a
-    // hard guarantee. Same defensive hop for the same reason: nonisolated
-    // delegate methods hopping into `@MainActor` work (`finish` touches
-    // `completion`, whose callers touch `AppState`) shouldn't depend on an
-    // ObjC framework's documented-but-unenforced thread contract.
+    // the thread that created the manager — main, here — but that is a
+    // documented-but-unenforced thread contract, and `finish` touches
+    // `completion`, whose callers touch `AppState`. Hop to the main queue
+    // explicitly instead of depending on it.
     // Mojave port: locationManagerDidChangeAuthorization and the
     // instance authorizationStatus property are macOS 11+; the class
     // method + didChangeAuthorization delegate are the 10.14 pair.
-    nonisolated func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
-        Task { @MainActor in
+    // DispatchQueue, not Swift concurrency (@MainActor/Task are 10.15+).
+    func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
+        DispatchQueue.main.async { [weak self] in
             switch status {
             case .authorizedAlways:
                 manager.requestLocation()
             case .denied, .restricted:
-                self.finish(.denied)
+                self?.finish(.denied)
             case .notDetermined:
                 break // still waiting on the user to answer the system prompt
             @unknown default:
-                self.finish(.failed)
+                self?.finish(.failed)
             }
         }
     }
 
-    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
         let coordinate = Coordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
-        Task { @MainActor in
-            self.finish(.success(coordinate))
+        DispatchQueue.main.async { [weak self] in
+            self?.finish(.success(coordinate))
         }
     }
 
-    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        Task { @MainActor in
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        DispatchQueue.main.async { [weak self] in
             Log.app.error("LocationProvider: \(error)")
-            self.finish(.failed)
+            self?.finish(.failed)
         }
     }
 

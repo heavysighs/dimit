@@ -12,7 +12,6 @@ import Carbon
 ///   Control-Option-Command-P     cycle presets
 ///   Control-Option-Command-Right warmer      Left  cooler
 ///   Control-Option-Command-Up    brighter    Down  dimmer
-@MainActor
 final class HotkeyManager {
     private let appState: AppState
     private var hotKeyRefs: [EventHotKeyRef?] = []
@@ -61,9 +60,7 @@ final class HotkeyManager {
                     return OSStatus(eventNotHandledErr)
                 }
                 // Carbon delivers hotkey events on the main run loop.
-                MainActor.assumeIsolated {
-                    sharedHotkeyManager?.perform(action)
-                }
+                sharedHotkeyManager?.perform(action)
                 return noErr
             },
             1,
@@ -110,6 +107,6 @@ final class HotkeyManager {
 // The Carbon callback is a C function and cannot capture context; it
 // reaches the one manager through this weak reference. The app creates
 // exactly one HotkeyManager for its whole lifetime. File-scope (not a
-// static on the @MainActor class) so the nonisolated C callback can
-// read it; perform() itself is only called inside assumeIsolated.
+// static on the class) so the C callback can read it. perform() is
+// only called from that callback, on the main run loop.
 private weak var sharedHotkeyManager: HotkeyManager?

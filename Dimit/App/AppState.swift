@@ -10,7 +10,6 @@ import Foundation
 /// is stored, with the field that changed. That ordering is actually
 /// simpler than upstream's (Combine fired from willSet, forcing
 /// subscribers to defer reads to the next run-loop turn).
-@MainActor
 final class AppState {
     enum Field {
         case isOn, warmth, brightness, scheduleConfig, other

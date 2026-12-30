@@ -11,7 +11,6 @@ import CoreGraphics
 /// trigger this more than once; Applier's diff makes every call after
 /// the first a no-op once state has settled. PWM-Safe sync is gone
 /// with the rest of that subsystem (see MOJAVE.md).
-@MainActor
 final class DisplayCoordinator {
     private let appState: AppState
     private let displayManager: DisplayProviding

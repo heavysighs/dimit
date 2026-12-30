@@ -7,7 +7,6 @@ import ColorSync
 /// can be driven deterministically in tests — that behaviour was untested
 /// and wrong, and no amount of care with the real `DisplayManager` can
 /// make a sleep/wake cycle reproducible in a unit test.
-@MainActor
 protocol DisplayProviding: AnyObject {
     var displays: [DisplayInfo] { get }
     /// Called after every re-enumeration (reconfiguration, wake).
@@ -18,7 +17,6 @@ protocol DisplayProviding: AnyObject {
 /// Owns real display enumeration and the two lifecycle events that force
 /// a re-apply: reconfiguration (plug/unplug/resolution change) and wake
 /// from sleep — ARCHITECTURE.md §2.2.
-@MainActor
 final class DisplayManager: DisplayProviding {
     var onDisplaysChanged: (() -> Void)?
     private(set) var displays: [DisplayInfo] = []
@@ -101,15 +99,8 @@ final class DisplayManager: DisplayProviding {
         // documents this exact bug."
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                // `queue: .main` guarantees this runs on the main thread,
-                // but the compiler can't derive main-actor isolation from
-                // an OperationQueue argument — assumeIsolated documents
-                // the guarantee explicitly instead of leaving a warning
-                // that (with strict-concurrency at "minimal") would
-                // otherwise be silently ignorable forever.
-                MainActor.assumeIsolated {
-                    self?.scheduleWakeReapply()
-                }
+                // `queue: .main` guarantees this runs on the main thread.
+                self?.scheduleWakeReapply()
             }
             wakeObservers.append(token)
         }
@@ -186,12 +177,11 @@ final class DisplayManager: DisplayProviding {
         return uuid
     }
 
-    /// `CGDirectDisplayID` has no direct "get the human name" API; the name
-    /// lives on `NSScreen`. The ID→screen mapping itself lives in
-    /// `NSScreen.matching(displayID:)` (Support/) — shared with
-    /// `OverlayDimmer`, which needs the same lookup for window frames.
+    /// Mojave port: `NSScreen.localizedName` is macOS 10.15+, so on 10.14
+    /// there is no public API for a display's human name. The name is only
+    /// a label; "Built-in Display" / "Display <id>" is honest and enough.
     private static func localizedName(for id: CGDirectDisplayID) -> String? {
-        NSScreen.matching(displayID: id)?.localizedName
+        CGDisplayIsBuiltin(id) != 0 ? "Built-in Display" : nil
     }
 }
 
@@ -207,14 +197,12 @@ private func dimitDisplayReconfigurationCallback(
     guard let userInfo else { return }
     let manager = Unmanaged<DisplayManager>.fromOpaque(userInfo).takeUnretainedValue()
     // The header docs only promise "the thread that is currently
-    // processing events" — weaker than a documented main-thread guarantee.
-    // Code review caught an earlier version using `MainActor.assumeIsolated`
-    // here, which *traps* (crashes the whole process) if that assumption is
-    // ever wrong. `Task { @MainActor in ... }` hops to the main actor
-    // safely from any calling thread — no assumption, no trap risk — at
-    // the cost of one async dispatch, which is free next to this path's
-    // own 300ms debounce.
-    Task { @MainActor in
+    // processing events" — weaker than a documented main-thread guarantee,
+    // so hop to the main queue explicitly instead of assuming. One async
+    // dispatch is free next to this path's own 300ms debounce.
+    // (Mojave port: DispatchQueue, not Swift concurrency — @MainActor/Task
+    // back-deploy only to macOS 10.15, not 10.14.)
+    DispatchQueue.main.async {
         manager.handleReconfiguration(flags: flags)
     }
 }
