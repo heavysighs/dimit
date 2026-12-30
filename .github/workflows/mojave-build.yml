@@ -21,6 +21,7 @@ jobs:
 
       - name: Build (Release, x86_64, macOS 10.14)
         run: |
+          set +e
           set -o pipefail
           xcodebuild \
             -project Dimit.xcodeproj \
