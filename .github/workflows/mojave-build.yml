@@ -7,9 +7,9 @@ on:
 
 jobs:
   build:
-    # Intel runner so the build host matches the x86_64 target; the
-    # ARCHS setting below pins it either way.
-    runs-on: macos-15-intel
+    # Apple Silicon runner cross-compiling x86_64 (ARCHS below pins the
+    # target); Intel runners queue for a very long time.
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
 
