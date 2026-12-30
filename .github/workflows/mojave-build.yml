@@ -9,7 +9,7 @@ jobs:
   build:
     # Apple Silicon runner cross-compiling x86_64 (ARCHS below pins the
     # target); Intel runners queue for a very long time.
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
