@@ -10,7 +10,7 @@ import Foundation
 enum ValueFormatting {
     static func warmth(_ kelvin: Double, locale: Locale) -> String {
         let value = Int(kelvin.rounded())
-        let isEnglish = locale.language.languageCode?.identifier == "en"
+        let isEnglish = locale.languageCode == "en"
         return isEnglish ? "\(value)K" : "\(value) K"
     }
 

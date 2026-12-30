@@ -35,7 +35,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     /// the one call site.
     func requestOneTimeLocation(completion: @escaping (Result) -> Void) {
         self.completion = completion
-        switch manager.authorizationStatus {
+        switch CLLocationManager.authorizationStatus() {
         case .authorizedAlways:
             manager.requestLocation()
         case .notDetermined:
@@ -58,8 +58,10 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     // delegate methods hopping into `@MainActor` work (`finish` touches
     // `completion`, whose callers touch `AppState`) shouldn't depend on an
     // ObjC framework's documented-but-unenforced thread contract.
-    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        let status = manager.authorizationStatus
+    // Mojave port: locationManagerDidChangeAuthorization and the
+    // instance authorizationStatus property are macOS 11+; the class
+    // method + didChangeAuthorization delegate are the 10.14 pair.
+    nonisolated func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
         Task { @MainActor in
             switch status {
             case .authorizedAlways:
@@ -84,7 +86,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in
-            Log.app.error("LocationProvider: \(error, privacy: .public)")
+            Log.app.error("LocationProvider: \(error)")
             self.finish(.failed)
         }
     }

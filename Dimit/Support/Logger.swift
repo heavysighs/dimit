@@ -1,14 +1,24 @@
+import Foundation
 import os
 
-/// One `os.Logger` per subsystem area. `log show --predicate 'subsystem ==
-/// "app.dimit.mac"'` finds everything; category narrows it down.
-///
-/// CLAUDE.md §4.2: log nothing that identifies anyone — failures, never
-/// payloads. There is nothing sensitive to leak here by design (no account,
-/// no key, no device ID, nothing in the Keychain), but the logs are read
-/// back verbatim into the diagnostics bundle the user pastes into a support
-/// message, so the habit is what keeps that safe as features are added.
+/// Mojave port: upstream used os.Logger (macOS 11+). This is the same
+/// shape — one logger per subsystem area — backed by os_log
+/// (macOS 10.12+) instead. Call sites pass plain interpolated strings;
+/// the privacy: annotations upstream used have no equivalent here and
+/// were dropped (nothing sensitive is logged by design).
+struct SimpleLogger {
+    private let log: OSLog
+
+    init(subsystem: String, category: String) {
+        log = OSLog(subsystem: subsystem, category: category)
+    }
+
+    func info(_ message: String) { os_log("%{public}@", log: log, type: .info, message) }
+    func warning(_ message: String) { os_log("%{public}@", log: log, type: .default, message) }
+    func error(_ message: String) { os_log("%{public}@", log: log, type: .error, message) }
+}
+
 enum Log {
-    static let app = Logger(subsystem: Config.bundleID, category: "app")
-    static let display = Logger(subsystem: Config.bundleID, category: "display")
+    static let app = SimpleLogger(subsystem: Config.bundleID, category: "app")
+    static let display = SimpleLogger(subsystem: Config.bundleID, category: "display")
 }

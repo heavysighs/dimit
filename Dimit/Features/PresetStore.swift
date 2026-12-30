@@ -28,7 +28,7 @@ enum PresetID: String, Codable, CaseIterable {
         PresetValues(warmthK: warmthK, brightness: brightness)
     }
 
-    var titleKey: LocalizedStringResource {
+    var titleKey: String {
         switch self {
         case .day: return "preset.day"
         case .evening: return "preset.evening"

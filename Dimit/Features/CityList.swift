@@ -8,7 +8,7 @@ import Foundation
 /// allows the solar algorithm itself).
 struct City: Identifiable, Equatable {
     let id: String
-    let titleKey: LocalizedStringResource
+    let titleKey: String
     let coordinate: Coordinate
 }
 

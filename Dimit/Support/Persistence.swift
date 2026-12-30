@@ -141,7 +141,7 @@ final class Persistence {
             // believe it contains anything sensitive here, but the habit
             // (CLAUDE.md §4.2: log failures, never payloads) is what keeps
             // that true as fields get added.
-            Log.app.error("PersistedState decode failed, reverting to defaults: \(error, privacy: .public)")
+            Log.app.error("PersistedState decode failed, reverting to defaults: \(error)")
             return .defaults
         }
     }
@@ -153,7 +153,7 @@ final class Persistence {
         } catch {
             // See load()'s comment: silent failure here means every future
             // change stops persisting with zero diagnostic trail.
-            Log.app.error("PersistedState encode failed, not saved: \(error, privacy: .public)")
+            Log.app.error("PersistedState encode failed, not saved: \(error)")
         }
     }
 
