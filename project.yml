@@ -1,61 +1,56 @@
-# Generated project source of truth. Run `xcodegen generate` after editing
-# this file; Dimit.xcodeproj itself is not committed (see .gitignore) so
-# there is never a merge conflict in a generated pbxproj.
+# Generated project source of truth. Run `xcodegen generate` after
+# editing this file; Dimit.xcodeproj itself is not committed.
+#
+# Mojave fork (branch mojave-fix): deployment target 10.14, no package
+# dependencies (KeyboardShortcuts and Sparkle removed — see MOJAVE.md),
+# and the SwiftUI/private-API source files excluded from the build.
+# Excluded files stay in the repo so the diff against upstream remains
+# readable; they are simply not compiled.
 name: Dimit
 options:
   bundleIdPrefix: app.dimit
   deploymentTarget:
-    macOS: "13.0"
+    macOS: "10.14"
   createIntermediateGroups: true
 settings:
   base:
-    SWIFT_VERSION: "5.0" # Swift 6 toolchain, Swift 5 language mode — CLAUDE.md §2
-    MACOSX_DEPLOYMENT_TARGET: "13.0"
-    ENABLE_HARDENED_RUNTIME: YES
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "10.14"
+    ENABLE_HARDENED_RUNTIME: NO
     SWIFT_STRICT_CONCURRENCY: minimal
     GENERATE_INFOPLIST_FILE: NO
-    CODE_SIGN_IDENTITY: "-" # ad-hoc for dev builds. Never put a Developer ID here: scripts/build.sh injects it from DIMIT_SIGN_IDENTITY (docs/RELEASE.md §0)
+    CODE_SIGN_IDENTITY: "-"
   configs:
-    # Xcode injects com.apple.security.get-task-allow (debugger attach) into
-    # every build unless told not to. Debug keeps it — the debugger and the
-    # test host need it — but a Release build must carry no entitlement at
-    # all (CLAUDE.md §7), and notarytool rejects get-task-allow outright.
-    # Set here, not only on scripts/build.sh's command line, so an Xcode
-    # Product → Archive produces the same artifact (C6 review).
     Release:
       CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
-packages:
-  # CLAUDE.md §2 pre-approves this exact dependency for global hotkeys
-  # ("sindresorhus/KeyboardShortcuts") — docs/PLAN.md's C4 scope names it
-  # explicitly too, so this isn't a new ask, just the point where it's
-  # actually wired in. Pinned to an exact version, same reasoning as any
-  # dependency: reproducible builds, no surprise API changes.
-  KeyboardShortcuts:
-    url: https://github.com/sindresorhus/KeyboardShortcuts
-    exactVersion: 1.9.4
-  # CLAUDE.md §2 pre-approves "sparkle-project/Sparkle (updates)"; C7 wires
-  # it in. The only network code in the app, and inert until the user opts
-  # in (ARCHITECTURE.md §4). Pinned exactly, like KeyboardShortcuts.
-  Sparkle:
-    url: https://github.com/sparkle-project/Sparkle
-    exactVersion: 2.9.6
 targets:
   Dimit:
     type: application
     platform: macOS
-    deploymentTarget: "13.0"
+    deploymentTarget: "10.14"
     sources:
       - path: Dimit
         excludes:
-          - Info.plist # referenced via INFOPLIST_FILE below, not as a copied resource
-    dependencies:
-      - package: KeyboardShortcuts
-      - package: Sparkle
-    # No top-level `info:` key: that tells XcodeGen to *generate and own*
-    # the plist (it silently overwrites a hand-written one with its own
-    # minimal template on every `generate`, which cost a debugging round
-    # trip). Pointing INFOPLIST_FILE at our own file instead means XcodeGen
-    # never touches it and Xcode's build system just uses it as-is.
+          - Info.plist
+          # SwiftUI screens, replaced by AppKit equivalents:
+          - UI/PopoverView.swift
+          - UI/SettingsView.swift
+          - UI/Settings/AdvancedSettingsTab.swift
+          - UI/Settings/DisplaysSettingsTab.swift
+          - UI/Settings/GeneralSettingsTab.swift
+          - UI/Settings/ScheduleSettingsTab.swift
+          - UI/OnboardingView.swift
+          - UI/OnboardingWindowController.swift
+          - UI/Components/ToastPresenter.swift
+          # Sparkle updater (no network in this build):
+          - Features/UpdateController.swift
+          # PWM-Safe / DDC hardware-brightness backends (private APIs,
+          # external-monitor features; gamma + overlay covers dimming):
+          - Features/PWMSafeCoordinator.swift
+          - Display/BrightnessBackend.swift
+          - Display/BrightnessController.swift
+          - Display/DDCController.swift
+          - Support/DiagnosticsBundle.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.dimit.mac
@@ -65,10 +60,13 @@ targets:
         INFOPLIST_FILE: Dimit/Info.plist
         SWIFT_EMIT_LOC_STRINGS: YES
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+  # Upstream's test target is kept for reference but is not part of
+  # the Mojave build (several tests exercise Combine/SwiftUI/PWM code
+  # that this branch excludes). CI builds only the Dimit target.
   DimitTests:
     type: bundle.unit-test
     platform: macOS
-    deploymentTarget: "13.0"
+    deploymentTarget: "10.14"
     sources:
       - path: DimitTests
     dependencies:
@@ -84,10 +82,5 @@ schemes:
     build:
       targets:
         Dimit: all
-        DimitTests: [test]
     run:
       config: Debug
-    test:
-      config: Debug
-      targets:
-        - DimitTests

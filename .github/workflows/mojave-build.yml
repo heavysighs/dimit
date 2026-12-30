@@ -1,0 +1,49 @@
+name: Mojave build
+
+on:
+  push:
+    branches: [mojave-fix]
+  workflow_dispatch:
+
+jobs:
+  build:
+    # Intel runner so the build host matches the x86_64 target; the
+    # ARCHS setting below pins it either way.
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build (Release, x86_64, macOS 10.14)
+        run: |
+          xcodebuild \
+            -project Dimit.xcodeproj \
+            -scheme Dimit \
+            -configuration Release \
+            -derivedDataPath build \
+            MACOSX_DEPLOYMENT_TARGET=10.14 \
+            ARCHS=x86_64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY="-" \
+            build
+
+      - name: Mojave gate (every binary min macOS <= 10.14)
+        run: |
+          python3 -m pip install --quiet lief
+          python3 .github/scripts/check-mojave.py \
+            build/Build/Products/Release/Dimit.app
+
+      - name: Package
+        run: |
+          cd build/Build/Products/Release
+          ditto -c -k --keepParent Dimit.app "$GITHUB_WORKSPACE/Dimit-mojave.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dimit-mojave
+          path: Dimit-mojave.zip
