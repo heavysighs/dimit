@@ -41,7 +41,13 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         case .notDetermined:
             // Shows the system prompt; the result arrives via
             // `locationManagerDidChangeAuthorization`, not synchronously.
-            manager.requestWhenInUseAuthorization()
+            // requestWhenInUseAuthorization is macOS 10.15+; on 10.14
+            // starting location updates triggers the same prompt.
+            if #available(macOS 10.15, *) {
+                manager.requestWhenInUseAuthorization()
+            } else {
+                manager.startUpdatingLocation()
+            }
         case .denied, .restricted:
             finish(.denied)
         @unknown default:
