@@ -50,9 +50,17 @@ jobs:
 
       - name: Mojave gate (every binary min macOS <= 10.14)
         run: |
+          set +e
           python3 -m pip install --quiet lief
           python3 .github/scripts/check-mojave.py \
-            build/Build/Products/Release/Dimit.app
+            build/Build/Products/Release/Dimit.app 2>&1 | tee gate.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            while IFS= read -r line; do
+              echo "::error::$line"
+            done < gate.log
+            exit "$status"
+          fi
 
       - name: Package
         run: |
